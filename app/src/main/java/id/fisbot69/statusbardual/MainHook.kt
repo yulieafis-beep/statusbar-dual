@@ -34,11 +34,12 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
-                            val res = root.resources
-                            val statusIconsId = res.getIdentifier("statusIcons", "id", TARGET_PKG)
-                            val rightIconsId = res.getIdentifier("system_icon_area", "id", TARGET_PKG)
+                            val statusIconsId = root.resources.getIdentifier("statusIcons", "id", TARGET_PKG)
+                            val iconAreaId = root.resources.getIdentifier("system_icon_area", "id", TARGET_PKG)
+                            val hasStatusIcons = statusIconsId != 0 && root.findViewById<ViewGroup>(statusIconsId) != null
+                            val hasIconArea = iconAreaId != 0 && root.findViewById<ViewGroup>(iconAreaId) != null
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: inflated | statusIcons=$statusIconsId | system_icon_area=$rightIconsId"
+                                "StatusbarDual [$BUILD_AUTHOR]: inflated | children=${root.childCount} | statusIcons=$hasStatusIcons ($statusIconsId) | system_icon_area=$hasIconArea ($iconAreaId)"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
