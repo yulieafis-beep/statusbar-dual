@@ -1,5 +1,6 @@
 package id.fisbot69.statusbardual
 
+import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -38,49 +39,69 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         private var modulePath: String? = null
         private var receiverRegistered = false
         private var statusBarRef: WeakReference<ViewGroup>? = null
-        private val mainHandler = Handler(Looper.getMainLooper())
     }
 
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
         modulePath = startupParam.modulePath
+        XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: initZygote path=$modulePath")
     }
 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         if (lpparam.packageName != TARGET_PKG) return
 
-        XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hooked $TARGET_PKG")
+        XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: handleLoadPackage $TARGET_PKG")
 
-        hookViewContainerMethod(
+        XposedHelpers.findAndHookMethod(
+            Application::class.java,
+            "onCreate",
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val app = param.thisObject as? Application ?: return
+                    XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: SystemUI Application.onCreate (${app.packageName})")
+                }
+            }
+        )
+
+        hookAllMethodsByName(
+            lpparam,
+            "com.android.systemui.statusbar.phone.PhoneStatusBarView",
+            "onAttachedToWindow"
+        ) { param -> param.thisObject as? ViewGroup }
+
+        hookAllMethodsByName(
             lpparam,
             "com.android.systemui.statusbar.phone.PhoneStatusBarView",
             "onFinishInflate"
-        ) { it as? ViewGroup }
+        ) { param -> param.thisObject as? ViewGroup }
 
-        hookViewContainerMethod(
+        hookAllMethodsByName(
             lpparam,
-            "com.android.systemui.statusbar.phone.fragment.CollapsedStatusBarFragment",
-            "onViewCreated"
-        ) { args -> args.firstOrNull() as? ViewGroup }
+            "com.android.systemui.statusbar.phone.PhoneStatusBarViewController",
+            "onViewAttached"
+        ) { param ->
+            val viewField = XposedHelpers.getObjectFieldOrNull(param.thisObject, "mView")
+            viewField as? ViewGroup
+        }
     }
 
-    private fun hookViewContainerMethod(
+    private fun hookAllMethodsByName(
         lpparam: XC_LoadPackage.LoadPackageParam,
         className: String,
         methodName: String,
-        extractGroup: (Array<Any?>) -> ViewGroup?
+        extractGroup: (XC_MethodHook.MethodHookParam) -> ViewGroup?
     ) {
         try {
-            val targetClass = XposedHelpers.findClassIfExists(className, lpparam.classLoader) ?: return
+            val targetClass = XposedHelpers.findClassIfExists(className, lpparam.classLoader)
+            if (targetClass == null) {
+                XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: class not found $className")
+                return
+            }
             val methods = targetClass.declaredMethods.filter { it.name == methodName }
+            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hooking $className#$methodName (${methods.size})")
             for (method in methods) {
                 XposedBridge.hookMethod(method, object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
-                        val container = if (methodName == "onFinishInflate") {
-                            param.thisObject as? ViewGroup
-                        } else {
-                            extractGroup(param.args)
-                        } ?: return
-
+                        val container = extractGroup(param) ?: return
                         statusBarRef = WeakReference(container)
                         ensureReceiver(container.context.applicationContext ?: container.context)
                         attachOrUpdateIcon(container)
@@ -88,7 +109,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 })
             }
         } catch (t: Throwable) {
-            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook skip $className -> ${t.message}")
+            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook err $className#$methodName -> ${t.message}")
         }
     }
 
@@ -96,6 +117,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         if (receiverRegistered) return
         receiverRegistered = true
 
+        val uiHandler = Handler(Looper.getMainLooper())
         val filter = IntentFilter().apply {
             @Suppress("DEPRECATION")
             addAction(WifiManager.RSSI_CHANGED_ACTION)
@@ -107,7 +129,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                mainHandler.post {
+                uiHandler.post {
                     statusBarRef?.get()?.let { attachOrUpdateIcon(it) }
                 }
             }
