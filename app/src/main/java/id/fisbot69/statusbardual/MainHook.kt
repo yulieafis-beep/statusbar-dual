@@ -57,7 +57,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     private fun resolveCurrentNetworkDrawable(context: Context): Drawable? {
         val path = modulePath ?: return null
-        val modRes = XModuleResources.createInstance(path, context.resources)
+        val modRes = XModuleResources.createInstance(path, null)
 
         val airplaneOn = Settings.Global.getInt(
             context.contentResolver,
