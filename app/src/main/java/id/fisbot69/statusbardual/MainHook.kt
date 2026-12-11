@@ -1,5 +1,6 @@
 package id.fisbot69.statusbardual
 
+import android.view.ViewGroup
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.IXposedHookZygoteInit
 import de.robv.android.xposed.XC_MethodHook
@@ -32,8 +33,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         try {
-                            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: PhoneStatusBarView inflated")
-                        } catch (_: Throwable) {
+                            val root = param.thisObject as? ViewGroup ?: return
+                            val res = root.resources
+                            val statusIconsId = res.getIdentifier("statusIcons", "id", TARGET_PKG)
+                            val rightIconsId = res.getIdentifier("system_icon_area", "id", TARGET_PKG)
+                            XposedBridge.log(
+                                "StatusbarDual [$BUILD_AUTHOR]: inflated | statusIcons=$statusIconsId | system_icon_area=$rightIconsId"
+                            )
+                        } catch (t: Throwable) {
+                            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
                         }
                     }
                 }
