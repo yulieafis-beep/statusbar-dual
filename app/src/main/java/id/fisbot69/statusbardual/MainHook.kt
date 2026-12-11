@@ -79,8 +79,11 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             "com.android.systemui.statusbar.phone.PhoneStatusBarViewController",
             "onViewAttached"
         ) { param ->
-            val viewField = XposedHelpers.getObjectFieldOrNull(param.thisObject, "mView")
-            viewField as? ViewGroup
+            try {
+                XposedHelpers.getObjectField(param.thisObject, "mView") as? ViewGroup
+            } catch (_: Throwable) {
+                null
+            }
         }
     }
 
