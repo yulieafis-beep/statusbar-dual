@@ -49,9 +49,9 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                             val innerFrame = f0?.getChildAt(0) as? FrameLayout
 
                             if (innerFrame != null) {
-                                attachSafeIcon(innerFrame, root.context)
+                                val visText = attachSafeIcon(innerFrame, root.context, netOnline)
                                 XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline attached in F0 children=${innerFrame.childCount}"
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline attached in F0 children=${innerFrame.childCount} vis=$visText"
                                 )
                             } else {
                                 XposedBridge.log(
@@ -70,8 +70,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         }
     }
 
-    private fun attachSafeIcon(target: FrameLayout, context: Context) {
-        try {
+    private fun attachSafeIcon(target: FrameLayout, context: Context, netOnline: Boolean): String {
+        return try {
             var icon = target.findViewWithTag<ImageView>(TAG_VIEW)
             if (icon == null) {
                 icon = ImageView(context).apply {
@@ -87,9 +87,16 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             if (iconRes != 0) {
                 icon.setImageResource(iconRes)
             }
-            icon.visibility = View.VISIBLE
+            if (netOnline) {
+                icon.visibility = View.VISIBLE
+                "VISIBLE"
+            } else {
+                icon.visibility = View.GONE
+                "GONE"
+            }
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: addView err -> ${t.message}")
+            "ERR"
         }
     }
 
