@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -21,7 +22,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
         const val TARGET_PKG = "com.android.systemui"
-        const val TAG_VIEW = "statusbardual_f0_icon"
+        const val TAG_PRIMARY = "statusbardual_f0_primary"
+        const val TAG_SECONDARY = "statusbardual_f0_secondary"
     }
 
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
@@ -49,9 +51,26 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                             val innerFrame = f0?.getChildAt(0) as? FrameLayout
 
                             if (innerFrame != null) {
-                                val visText = attachSafeIcon(innerFrame, root.context, netOnline)
+                                val primaryVis = syncIcon(
+                                    target = innerFrame,
+                                    context = root.context,
+                                    tagName = TAG_PRIMARY,
+                                    drawableName = "stat_sys_wifi_signal_4",
+                                    visible = netOnline,
+                                    gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                                    offsetStartDp = 0f
+                                )
+                                val secondaryVis = syncIcon(
+                                    target = innerFrame,
+                                    context = root.context,
+                                    tagName = TAG_SECONDARY,
+                                    drawableName = "stat_sys_data_fully_connected_4g",
+                                    visible = false,
+                                    gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                                    offsetStartDp = 18f
+                                )
                                 XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline attached in F0 children=${innerFrame.childCount} vis=$visText"
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline children=${innerFrame.childCount} primary=$primaryVis secondary=$secondaryVis"
                                 )
                             } else {
                                 XposedBridge.log(
@@ -70,32 +89,39 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         }
     }
 
-    private fun attachSafeIcon(target: FrameLayout, context: Context, netOnline: Boolean): String {
+    private fun syncIcon(
+        target: FrameLayout,
+        context: Context,
+        tagName: String,
+        drawableName: String,
+        visible: Boolean,
+        gravity: Int,
+        offsetStartDp: Float
+    ): String {
         return try {
-            var icon = target.findViewWithTag<ImageView>(TAG_VIEW)
+            var icon = target.findViewWithTag<ImageView>(tagName)
             if (icon == null) {
+                val density = context.resources.displayMetrics.density
+                val sizePx = (16f * density).toInt().coerceAtLeast(24)
+                val startMarginPx = (offsetStartDp * density).toInt()
                 icon = ImageView(context).apply {
-                    tag = TAG_VIEW
+                    tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    layoutParams = FrameLayout.LayoutParams(sizePx, sizePx, gravity).apply {
+                        marginStart = startMarginPx
+                    }
                 }
-                val sizePx = (16f * context.resources.displayMetrics.density).toInt().coerceAtLeast(24)
-                val lp = FrameLayout.LayoutParams(sizePx, sizePx)
-                target.addView(icon, lp)
+                target.addView(icon)
             }
-            val iconRes = context.resources.getIdentifier("stat_sys_wifi_signal_4", "drawable", TARGET_PKG)
+            val iconRes = context.resources.getIdentifier(drawableName, "drawable", TARGET_PKG)
             if (iconRes != 0) {
                 icon.setImageResource(iconRes)
             }
-            if (netOnline) {
-                icon.visibility = View.VISIBLE
-                "VISIBLE"
-            } else {
-                icon.visibility = View.GONE
-                "GONE"
-            }
+            icon.visibility = if (visible) View.VISIBLE else View.GONE
+            if (visible) "VISIBLE" else "GONE"
         } catch (t: Throwable) {
-            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: addView err -> ${t.message}")
+            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: syncIcon($tagName) err -> ${t.message}")
             "ERR"
         }
     }
