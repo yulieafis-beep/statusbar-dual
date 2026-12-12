@@ -8,7 +8,6 @@ import android.net.NetworkCapabilities
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.IXposedHookZygoteInit
@@ -21,7 +20,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
-        const val BUILD_TAG = "root_kids_v2"
+        const val BUILD_TAG = "root_kids_v3"
         const val TARGET_PKG = "com.android.systemui"
         const val TAG_PRIMARY = "statusbardual_top_primary"
         const val TAG_SECONDARY = "statusbardual_top_secondary"
@@ -47,6 +46,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
                             val netOnline = isNetworkValidated(root.context)
+
                             val primaryVis = syncIcon(
                                 target = root,
                                 context = root.context,
@@ -65,12 +65,13 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                                 gravity = Gravity.START or Gravity.CENTER_VERTICAL,
                                 offsetStartDp = 146f
                             )
+
                             val rKids = (0 until root.childCount).joinToString(",") { i ->
                                 val ch = root.getChildAt(i)
                                 "${i}:${ch::class.java.simpleName}(${ch.visibility})"
                             }
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline rootChildren=${root.childCount} primary=$primaryVis secondary=$secondaryVis rootKids=[$rKids]"
+                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline root=${root::class.java.simpleName} primary=$primaryVis secondary=$secondaryVis rootKids=[$rKids]"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook action err -> ${t.message}")
@@ -85,7 +86,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     }
 
     private fun syncIcon(
-        target: FrameLayout,
+        target: ViewGroup,
         context: Context,
         tagName: String,
         drawableName: String,
@@ -103,7 +104,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = ColorStateList.valueOf(Color.YELLOW)
-                    layoutParams = ViewGroup.MarginLayoutParams(sizePx, sizePx, gravity).apply {
+                    elevation = 10f
+                    layoutParams = ViewGroup.MarginLayoutParams(sizePx, sizePx).apply {
                         marginStart = startMarginPx
                     }
                 }
@@ -114,6 +116,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon.setImageResource(iconRes)
             }
             icon.visibility = if (visible) View.VISIBLE else View.GONE
+            icon.bringToFront()
             if (visible) "VISIBLE" else "GONE"
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: syncIcon($tagName) err -> ${t.message}")
