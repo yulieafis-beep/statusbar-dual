@@ -35,10 +35,34 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         const val TAG_PRIMARY = "statusbardual_top_primary"
         const val TAG_SECONDARY = "statusbardual_top_secondary"
 
-        private val mainHandler = Handler(Looper.getMainLooper())
-        private val activeRoots = Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>())
+        private val activeRoots: MutableSet<ViewGroup> =
+            Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>())
+
+        @Volatile
         private var networkCallbackRegistered = false
         private var appContextRef: WeakReference<Context>? = null
+
+        private fun runOnMain(block: () -> Unit) {
+            try {
+                val looper = Looper.getMainLooper()
+                if (looper != null) {
+                    Handler(looper).post {
+                        try {
+                            block()
+                        } catch (t: Throwable) {
+                            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: main post err -> ${t.message}")
+                        }
+                    }
+                    return
+                }
+            } catch (_: Throwable) {
+            }
+            try {
+                block()
+            } catch (t: Throwable) {
+                XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: direct run err -> ${t.message}")
+            }
+        }
     }
 
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
@@ -88,15 +112,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
             cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    mainHandler.post { refreshAllRoots(source = "net_available") }
+                    runOnMain { refreshAllRoots(source = "net_available") }
                 }
 
                 override fun onLost(network: Network) {
-                    mainHandler.post { refreshAllRoots(source = "net_lost") }
+                    runOnMain { refreshAllRoots(source = "net_lost") }
                 }
 
                 override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                    mainHandler.post { refreshAllRoots(source = "net_caps") }
+                    runOnMain { refreshAllRoots(source = "net_caps") }
                 }
             })
             networkCallbackRegistered = true
@@ -109,12 +133,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         val ctx = appContextRef?.get()
         val netOnline = ctx?.let { isNetworkOnline(it) } ?: false
 
-        val iterator = activeRoots.iterator()
-        while (iterator.hasNext()) {
-            val root = iterator.next()
-            if (!root.isAttachedToWindow) {
-                // Tetap coba sinkronkan sekali jika belum attached, biarkan root tetap ada sampai detach permanen
-            }
+        for (root in activeRoots.toList()) {
             applyIconsToRoot(root, netOnline, source)
         }
     }
@@ -241,7 +260,6 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 return true
             }
 
-            // Fallback cek semua jaringan aktif jika activeNetwork belum mengembalikan capability
             val allNets = cm?.allNetworks ?: return false
             allNets.any { net ->
                 val c = cm.getNetworkCapabilities(net)
