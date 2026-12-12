@@ -46,13 +46,11 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
                             val netOnline = isNetworkValidated(root.context)
-                            val lin = root.getChildAt(1) as? ViewGroup
-                            val f0 = lin?.getChildAt(0) as? FrameLayout
-                            val innerFrame = f0?.getChildAt(0) as? FrameLayout
+                            val container = resolveTargetContainer(root)
 
-                            if (innerFrame != null) {
+                            if (container != null) {
                                 val primaryVis = syncIcon(
-                                    target = innerFrame,
+                                    target = container,
                                     context = root.context,
                                     tagName = TAG_PRIMARY,
                                     drawableName = "stat_sys_wifi_signal_4",
@@ -61,20 +59,21 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                                     offsetStartDp = 0f
                                 )
                                 val secondaryVis = syncIcon(
-                                    target = innerFrame,
+                                    target = container,
                                     context = root.context,
                                     tagName = TAG_SECONDARY,
                                     drawableName = "stat_sys_data_fully_connected_4g",
-                                    visible = false,
+                                    visible = netOnline,
                                     gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                                    offsetStartDp = 18f
+                                    offsetStartDp = 24f
                                 )
+                                val childSummary = summarizeChildren(root)
                                 XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline children=${innerFrame.childCount} primary=$primaryVis secondary=$secondaryVis"
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline container=${container::class.java.simpleName} children=${container.childCount} primary=$primaryVis secondary=$secondaryVis rootChildren=[$childSummary]"
                                 )
                             } else {
                                 XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline innerFrame missing"
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline container missing"
                                 )
                             }
                         } catch (t: Throwable) {
@@ -89,8 +88,45 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         }
     }
 
+    private fun resolveTargetContainer(root: ViewGroup): ViewGroup? {
+        val lin = root.getChildAt(1) as? ViewGroup
+        val f0 = lin?.getChildAt(0) as? FrameLayout
+        val innerFrame = f0?.getChildAt(0) as? FrameLayout
+        if (innerFrame != null) return innerFrame
+        if (f0 != null) return f0
+
+        val firstFrame = findFirstFrameLayout(root)
+        return firstFrame ?: root
+    }
+
+    private fun findFirstFrameLayout(view: View): FrameLayout? {
+        if (view is FrameLayout && view.childCount > 0) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = findFirstFrameLayout(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun summarizeChildren(group: ViewGroup): String {
+        val items = ArrayList<String>(group.childCount)
+        for (i in 0 until group.childCount) {
+            val child = group.getChildAt(i)
+            val vis = when (child.visibility) {
+                View.VISIBLE -> "V"
+                View.INVISIBLE -> "I"
+                View.GONE -> "G"
+                else -> "?"
+            }
+            items.add("$i:${child::class.java.simpleName}($vis)")
+        }
+        return items.joinToString(",")
+    }
+
     private fun syncIcon(
-        target: FrameLayout,
+        target: ViewGroup,
         context: Context,
         tagName: String,
         drawableName: String,
@@ -108,9 +144,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = ColorStateList.valueOf(Color.WHITE)
-                    layoutParams = FrameLayout.LayoutParams(sizePx, sizePx, gravity).apply {
-                        marginStart = startMarginPx
-                    }
+                    layoutParams = createContainerLayoutParams(target, sizePx, sizePx, gravity, startMarginPx)
                 }
                 target.addView(icon)
             }
@@ -123,6 +157,23 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: syncIcon($tagName) err -> ${t.message}")
             "ERR"
+        }
+    }
+
+    private fun createContainerLayoutParams(
+        target: ViewGroup,
+        widthPx: Int,
+        heightPx: Int,
+        gravity: Int,
+        startMarginPx: Int
+    ): ViewGroup.LayoutParams {
+        return when (target) {
+            is FrameLayout -> FrameLayout.LayoutParams(widthPx, heightPx, gravity).apply {
+                marginStart = startMarginPx
+            }
+            else -> ViewGroup.MarginLayoutParams(widthPx, heightPx).apply {
+                marginStart = startMarginPx
+            }
         }
     }
 
