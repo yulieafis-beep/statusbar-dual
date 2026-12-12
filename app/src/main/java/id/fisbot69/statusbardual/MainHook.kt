@@ -39,11 +39,13 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                             val root = param.thisObject as? ViewGroup ?: return
                             val statusIconsId = root.resources.getIdentifier("statusIcons", "id", TARGET_PKG)
                             val netOnline = isNetworkValidated(root.context)
-                            val childNames = (0 until root.childCount).mapNotNull { idx ->
-                                root.getChildAt(idx)?.javaClass?.simpleName
-                            }.joinToString(",")
+                            val childSummary = (0 until root.childCount).map { idx ->
+                                val c = root.getChildAt(idx)
+                                val subCount = (c as? ViewGroup)?.childCount ?: 0
+                                "$idx:${c.javaClass.simpleName}(id=${c.id},sub=$subCount)"
+                            }.joinToString(" | ")
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: inflated children=${root.childCount} [$childNames] statusIconsId=$statusIconsId netOnline=$netOnline"
+                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline statusIconsId=$statusIconsId :: $childSummary"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
