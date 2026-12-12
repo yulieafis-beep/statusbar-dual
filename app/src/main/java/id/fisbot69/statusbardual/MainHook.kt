@@ -38,14 +38,25 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
                             val statusIconsId = root.resources.getIdentifier("statusIcons", "id", TARGET_PKG)
+                            val foundById = if (statusIconsId != 0) root.findViewById<ViewGroup>(statusIconsId) else null
                             val netOnline = isNetworkValidated(root.context)
-                            val childSummary = (0 until root.childCount).map { idx ->
+
+                            val treeInfo = (0 until root.childCount).map { idx ->
                                 val c = root.getChildAt(idx)
-                                val subCount = (c as? ViewGroup)?.childCount ?: 0
-                                "$idx:${c.javaClass.simpleName}(id=${c.id},sub=$subCount)"
+                                val vg = c as? ViewGroup
+                                if (vg != null && vg.childCount > 0) {
+                                    val subs = (0 until vg.childCount).map { sIdx ->
+                                        val sc = vg.getChildAt(sIdx)
+                                        "${sc.javaClass.simpleName}(id=${sc.id})"
+                                    }.joinToString(",")
+                                    "$idx:${c.javaClass.simpleName}(id=${c.id})[$subs]"
+                                } else {
+                                    "$idx:${c.javaClass.simpleName}(id=${c.id})"
+                                }
                             }.joinToString(" | ")
+
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline statusIconsId=$statusIconsId :: $childSummary"
+                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline foundStatusIcons=${foundById != null} :: $treeInfo"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
