@@ -1,9 +1,14 @@
 package id.fisbot69.statusbardual
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.IXposedHookZygoteInit
 import de.robv.android.xposed.XC_MethodHook
@@ -16,6 +21,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
         const val TARGET_PKG = "com.android.systemui"
+        const val TAG_VIEW = "statusbardual_f0_icon"
     }
 
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
@@ -37,34 +43,23 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
-                            val statusIconsId = root.resources.getIdentifier("statusIcons", "id", TARGET_PKG)
-                            val foundById = if (statusIconsId != 0) root.findViewById<ViewGroup>(statusIconsId) else null
                             val netOnline = isNetworkValidated(root.context)
-
                             val lin = root.getChildAt(1) as? ViewGroup
-                            val frameDetails = if (lin != null) {
-                                (0 until lin.childCount).map { fIdx ->
-                                    val fc = lin.getChildAt(fIdx)
-                                    val fvg = fc as? ViewGroup
-                                    if (fvg != null && fvg.childCount > 0) {
-                                        val inner = (0 until fvg.childCount).map { iIdx ->
-                                            val ic = fvg.getChildAt(iIdx)
-                                            "${ic.javaClass.simpleName}(id=${ic.id})"
-                                        }.joinToString(",")
-                                        "F$fIdx:${fc.javaClass.simpleName}(id=${fc.id})[$inner]"
-                                    } else {
-                                        "F$fIdx:${fc.javaClass.simpleName}(id=${fc.id})"
-                                    }
-                                }.joinToString(" / ")
-                            } else {
-                                "no-lin1"
-                            }
+                            val f0 = lin?.getChildAt(0) as? FrameLayout
+                            val innerFrame = f0?.getChildAt(0) as? FrameLayout
 
-                            XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline foundStatusIcons=${foundById != null} :: $frameDetails"
-                            )
+                            if (innerFrame != null) {
+                                attachSafeIcon(innerFrame, root.context)
+                                XposedBridge.log(
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline attached in F0 children=${innerFrame.childCount}"
+                                )
+                            } else {
+                                XposedBridge.log(
+                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline innerFrame missing"
+                                )
+                            }
                         } catch (t: Throwable) {
-                            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
+                            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook action err -> ${t.message}")
                         }
                     }
                 }
@@ -72,6 +67,29 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook registered")
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook failed -> ${t.message}")
+        }
+    }
+
+    private fun attachSafeIcon(target: FrameLayout, context: Context) {
+        try {
+            var icon = target.findViewWithTag<ImageView>(TAG_VIEW)
+            if (icon == null) {
+                icon = ImageView(context).apply {
+                    tag = TAG_VIEW
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                }
+                val sizePx = (16f * context.resources.displayMetrics.density).toInt().coerceAtLeast(24)
+                val lp = FrameLayout.LayoutParams(sizePx, sizePx)
+                target.addView(icon, lp)
+            }
+            val iconRes = context.resources.getIdentifier("stat_sys_wifi_signal_4", "drawable", TARGET_PKG)
+            if (iconRes != 0) {
+                icon.setImageResource(iconRes)
+            }
+            icon.visibility = View.VISIBLE
+        } catch (t: Throwable) {
+            XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: addView err -> ${t.message}")
         }
     }
 
