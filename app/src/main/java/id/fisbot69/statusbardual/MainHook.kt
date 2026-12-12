@@ -1,5 +1,8 @@
 package id.fisbot69.statusbardual
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.view.ViewGroup
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.IXposedHookZygoteInit
@@ -35,8 +38,12 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
                             val statusIconsId = root.resources.getIdentifier("statusIcons", "id", TARGET_PKG)
+                            val netOnline = isNetworkValidated(root.context)
+                            val childNames = (0 until root.childCount).mapNotNull { idx ->
+                                root.getChildAt(idx)?.javaClass?.simpleName
+                            }.joinToString(",")
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: inflated children=${root.childCount} statusIconsId=$statusIconsId"
+                                "StatusbarDual [$BUILD_AUTHOR]: inflated children=${root.childCount} [$childNames] statusIconsId=$statusIconsId netOnline=$netOnline"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
@@ -47,6 +54,18 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook registered")
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook failed -> ${t.message}")
+        }
+    }
+
+    private fun isNetworkValidated(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val net = cm?.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Throwable) {
+            false
         }
     }
 }
