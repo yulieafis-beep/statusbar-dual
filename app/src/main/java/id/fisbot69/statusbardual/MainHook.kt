@@ -103,7 +103,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = ColorStateList.valueOf(Color.YELLOW)
-                    layoutParams = FrameLayout.LayoutParams(sizePx, sizePx, gravity).apply {
+                    layoutParams = ViewGroup.MarginLayoutParams(sizePx, sizePx, gravity).apply {
                         marginStart = startMarginPx
                     }
                 }
