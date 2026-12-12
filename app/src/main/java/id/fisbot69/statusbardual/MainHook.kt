@@ -21,6 +21,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
+        const val BUILD_TAG = "root_kids_v2"
         const val TARGET_PKG = "com.android.systemui"
         const val TAG_PRIMARY = "statusbardual_top_primary"
         const val TAG_SECONDARY = "statusbardual_top_secondary"
