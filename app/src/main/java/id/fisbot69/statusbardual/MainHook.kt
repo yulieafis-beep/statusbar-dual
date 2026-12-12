@@ -41,22 +41,27 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                             val foundById = if (statusIconsId != 0) root.findViewById<ViewGroup>(statusIconsId) else null
                             val netOnline = isNetworkValidated(root.context)
 
-                            val treeInfo = (0 until root.childCount).map { idx ->
-                                val c = root.getChildAt(idx)
-                                val vg = c as? ViewGroup
-                                if (vg != null && vg.childCount > 0) {
-                                    val subs = (0 until vg.childCount).map { sIdx ->
-                                        val sc = vg.getChildAt(sIdx)
-                                        "${sc.javaClass.simpleName}(id=${sc.id})"
-                                    }.joinToString(",")
-                                    "$idx:${c.javaClass.simpleName}(id=${c.id})[$subs]"
-                                } else {
-                                    "$idx:${c.javaClass.simpleName}(id=${c.id})"
-                                }
-                            }.joinToString(" | ")
+                            val lin = root.getChildAt(1) as? ViewGroup
+                            val frameDetails = if (lin != null) {
+                                (0 until lin.childCount).map { fIdx ->
+                                    val fc = lin.getChildAt(fIdx)
+                                    val fvg = fc as? ViewGroup
+                                    if (fvg != null && fvg.childCount > 0) {
+                                        val inner = (0 until fvg.childCount).map { iIdx ->
+                                            val ic = fvg.getChildAt(iIdx)
+                                            "${ic.javaClass.simpleName}(id=${ic.id})"
+                                        }.joinToString(",")
+                                        "F$fIdx:${fc.javaClass.simpleName}(id=${fc.id})[$inner]"
+                                    } else {
+                                        "F$fIdx:${fc.javaClass.simpleName}(id=${fc.id})"
+                                    }
+                                }.joinToString(" / ")
+                            } else {
+                                "no-lin1"
+                            }
 
                             XposedBridge.log(
-                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline foundStatusIcons=${foundById != null} :: $treeInfo"
+                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline foundStatusIcons=${foundById != null} :: $frameDetails"
                             )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: inspect err -> ${t.message}")
