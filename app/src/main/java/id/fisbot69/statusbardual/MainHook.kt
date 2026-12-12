@@ -20,7 +20,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
-        const val BUILD_TAG = "root_kids_v3"
+        const val BUILD_TAG = "root_kids_v4"
         const val TARGET_PKG = "com.android.systemui"
         const val TAG_PRIMARY = "statusbardual_top_primary"
         const val TAG_SECONDARY = "statusbardual_top_secondary"
@@ -54,7 +54,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                                 drawableName = "stat_sys_wifi_signal_4",
                                 visible = netOnline,
                                 gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                                offsetStartDp = 120f
+                                offsetStartDp = 180f
                             )
                             val secondaryVis = syncIcon(
                                 target = root,
@@ -63,7 +63,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                                 drawableName = "stat_sys_data_fully_connected_4g",
                                 visible = netOnline,
                                 gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                                offsetStartDp = 146f
+                                offsetStartDp = 210f
                             )
 
                             val rKids = (0 until root.childCount).joinToString(",") { i ->
@@ -98,7 +98,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             var icon = target.findViewWithTag<ImageView>(tagName)
             if (icon == null) {
                 val density = context.resources.displayMetrics.density
-                val sizePx = (16f * density).toInt().coerceAtLeast(24)
+                val sizePx = (24f * density).toInt().coerceAtLeast(36)
                 val startMarginPx = (offsetStartDp * density).toInt()
                 icon = ImageView(context).apply {
                     tag = tagName
