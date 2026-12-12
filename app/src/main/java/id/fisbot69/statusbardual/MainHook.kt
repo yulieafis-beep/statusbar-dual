@@ -22,8 +22,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
         const val TARGET_PKG = "com.android.systemui"
-        const val TAG_PRIMARY = "statusbardual_root_primary"
-        const val TAG_SECONDARY = "statusbardual_root_secondary"
+        const val TAG_PRIMARY = "statusbardual_top_primary"
+        const val TAG_SECONDARY = "statusbardual_top_secondary"
     }
 
     override fun initZygote(startupParam: IXposedHookZygoteInit.StartupParam) {
@@ -107,7 +107,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon = ImageView(context).apply {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    imageTintList = ColorStateList.valueOf(Color.YELLOW)
                     layoutParams = FrameLayout.LayoutParams(sizePx, sizePx, gravity).apply {
                         marginStart = startMarginPx
                     }
