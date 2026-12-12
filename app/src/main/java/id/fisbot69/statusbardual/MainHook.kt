@@ -47,37 +47,31 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                         try {
                             val root = param.thisObject as? ViewGroup ?: return
                             val netOnline = isNetworkValidated(root.context)
-                            val lin = root.getChildAt(1) as? ViewGroup
-                            val f0 = lin?.getChildAt(0) as? FrameLayout
-                            val innerFrame = f0?.getChildAt(0) as? FrameLayout
-
-                            if (innerFrame != null) {
-                                val primaryVis = syncIcon(
-                                    target = innerFrame,
-                                    context = root.context,
-                                    tagName = TAG_PRIMARY,
-                                    drawableName = "stat_sys_wifi_signal_4",
-                                    visible = netOnline,
-                                    gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                                    offsetStartDp = 0f
-                                )
-                                val secondaryVis = syncIcon(
-                                    target = innerFrame,
-                                    context = root.context,
-                                    tagName = TAG_SECONDARY,
-                                    drawableName = "stat_sys_data_fully_connected_4g",
-                                    visible = netOnline,
-                                    gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                                    offsetStartDp = 18f
-                                )
-                                XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline children=${innerFrame.childCount} primary=$primaryVis secondary=$secondaryVis"
-                                )
-                            } else {
-                                XposedBridge.log(
-                                    "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline innerFrame missing"
-                                )
+                            val primaryVis = syncIcon(
+                                target = root,
+                                context = root.context,
+                                tagName = TAG_PRIMARY,
+                                drawableName = "stat_sys_wifi_signal_4",
+                                visible = netOnline,
+                                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                                offsetStartDp = 120f
+                            )
+                            val secondaryVis = syncIcon(
+                                target = root,
+                                context = root.context,
+                                tagName = TAG_SECONDARY,
+                                drawableName = "stat_sys_data_fully_connected_4g",
+                                visible = netOnline,
+                                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                                offsetStartDp = 146f
+                            )
+                            val rKids = (0 until root.childCount).joinToString(",") { i ->
+                                val ch = root.getChildAt(i)
+                                "${i}:${ch::class.java.simpleName}(${ch.visibility})"
                             }
+                            XposedBridge.log(
+                                "StatusbarDual [$BUILD_AUTHOR]: netOnline=$netOnline rootChildren=${root.childCount} primary=$primaryVis secondary=$secondaryVis rootKids=[$rKids]"
+                            )
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook action err -> ${t.message}")
                         }
