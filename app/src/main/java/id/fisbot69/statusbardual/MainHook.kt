@@ -3,7 +3,7 @@ package id.fisbot69.statusbardual
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -30,10 +30,10 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
-        const val BUILD_TAG = "root_kids_v4"
+        const val BUILD_TAG = "root_kids_v6"
         const val TARGET_PKG = "com.android.systemui"
-        const val TAG_PRIMARY = "statusbardual_top_primary"
-        const val TAG_SECONDARY = "statusbardual_top_secondary"
+        const val TAG_WIFI = "statusbardual_wifi"
+        const val TAG_CELL = "statusbardual_cell"
 
         private val activeRoots: MutableSet<ViewGroup> =
             Collections.newSetFromMap(WeakHashMap<ViewGroup, Boolean>())
@@ -131,43 +131,58 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     private fun refreshAllRoots(source: String) {
         val ctx = appContextRef?.get()
-        val netOnline = ctx?.let { isNetworkOnline(it) } ?: false
+        val (wifiConnected, cellConnected) = ctx?.let { checkNetworkTransports(it) } ?: (false to false)
 
         for (root in activeRoots.toList()) {
-            applyIconsToRoot(root, netOnline, source)
+            applyIconsToRoot(root, wifiConnected, cellConnected, source)
         }
     }
 
-    private fun applyIconsToRoot(root: ViewGroup, netOnline: Boolean, source: String) {
+    private fun applyIconsToRoot(
+        root: ViewGroup,
+        wifiConnected: Boolean,
+        cellConnected: Boolean,
+        source: String
+    ) {
         try {
             val ctx = root.context
-            val primaryVis = syncIcon(
-                target = root,
-                context = ctx,
-                tagName = TAG_PRIMARY,
-                drawableName = "stat_sys_wifi_signal_4",
-                fallbackColor = Color.YELLOW,
-                visible = netOnline,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                offsetStartDp = 180f
+            val wifiCandidates = listOf(
+                "ic_statusbar_wifi",
+                "ic_wifi_2",
+                "ic_wifi_1",
+                "ic_wifi_0",
+                "stat_sys_wifi_signal_4"
             )
-            val secondaryVis = syncIcon(
-                target = root,
-                context = ctx,
-                tagName = TAG_SECONDARY,
-                drawableName = "stat_sys_data_fully_connected_4g",
-                fallbackColor = Color.CYAN,
-                visible = netOnline,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                offsetStartDp = 210f
+            val cellCandidates = listOf(
+                "ic_4g_lte_plus_mobiledata_updated",
+                "ic_4g_lte_mobiledata_updated",
+                "ic_4g_mobiledata_updated",
+                "ic_lte_mobiledata_updated",
+                "ic_signal",
+                "stat_sys_data_fully_connected_4g"
             )
 
-            val rKids = (0 until root.childCount).joinToString(",") { i ->
-                val ch = root.getChildAt(i)
-                "${i}:${ch::class.java.simpleName}(${ch.visibility})"
-            }
+            val wifiVis = syncIcon(
+                target = root,
+                context = ctx,
+                tagName = TAG_WIFI,
+                drawableCandidates = wifiCandidates,
+                visible = wifiConnected,
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                offsetStartDp = 175f
+            )
+            val cellVis = syncIcon(
+                target = root,
+                context = ctx,
+                tagName = TAG_CELL,
+                drawableCandidates = cellCandidates,
+                visible = cellConnected,
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                offsetStartDp = 196f
+            )
+
             XposedBridge.log(
-                "StatusbarDual [$BUILD_AUTHOR]: src=$source netOnline=$netOnline root=${root::class.java.simpleName} primary=$primaryVis secondary=$secondaryVis rootKids=[$rKids]"
+                "StatusbarDual [$BUILD_AUTHOR]: src=$source wifi=$wifiVis cell=$cellVis"
             )
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: applyIcons err -> ${t.message}")
@@ -196,19 +211,26 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         }
     }
 
+    private fun resolveFirstDrawable(context: Context, names: List<String>): Int {
+        for (name in names) {
+            val id = context.resources.getIdentifier(name, "drawable", TARGET_PKG)
+            if (id != 0) return id
+        }
+        return 0
+    }
+
     private fun syncIcon(
         target: ViewGroup,
         context: Context,
         tagName: String,
-        drawableName: String,
-        fallbackColor: Int,
+        drawableCandidates: List<String>,
         visible: Boolean,
         gravity: Int,
         offsetStartDp: Float
     ): String {
         return try {
             val density = context.resources.displayMetrics.density
-            val sizePx = (24f * density).toInt().coerceAtLeast(36)
+            val sizePx = (17f * density).toInt().coerceAtLeast(24)
             val startMarginPx = (offsetStartDp * density).toInt()
 
             var icon = target.findViewWithTag<ImageView>(tagName)
@@ -216,7 +238,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon = ImageView(context).apply {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = ColorStateList.valueOf(fallbackColor)
+                    imageTintList = ColorStateList.valueOf(Color.WHITE)
                     elevation = 10f
                     layoutParams = buildLayoutParamsForParent(
                         parent = target,
@@ -235,38 +257,40 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 )
             }
 
-            val iconRes = context.resources.getIdentifier(drawableName, "drawable", TARGET_PKG)
+            val iconRes = resolveFirstDrawable(context, drawableCandidates)
             if (iconRes != 0) {
                 icon.setImageResource(iconRes)
             } else {
-                icon.setImageDrawable(ColorDrawable(Color.WHITE))
+                val badge = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                }
+                icon.setImageDrawable(badge)
             }
 
             icon.visibility = if (visible) View.VISIBLE else View.GONE
             icon.bringToFront()
-            if (visible) "VISIBLE" else "GONE"
+            if (visible) "VISIBLE(res=$iconRes)" else "GONE"
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: syncIcon($tagName) err -> ${t.message}")
             "ERR"
         }
     }
 
-    private fun isNetworkOnline(context: Context): Boolean {
-        return try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            val activeNet = cm?.activeNetwork
-            val caps = activeNet?.let { cm.getNetworkCapabilities(it) }
-            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-                return true
-            }
-
-            val allNets = cm?.allNetworks ?: return false
-            allNets.any { net ->
-                val c = cm.getNetworkCapabilities(net)
-                c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    private fun checkNetworkTransports(context: Context): Pair<Boolean, Boolean> {
+        var hasWifi = false
+        var hasCell = false
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false to false
+            val networks = cm.allNetworks
+            for (net in networks) {
+                val caps = cm.getNetworkCapabilities(net) ?: continue
+                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) hasWifi = true
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) hasCell = true
             }
         } catch (_: Throwable) {
-            false
         }
+        return hasWifi to hasCell
     }
 }
