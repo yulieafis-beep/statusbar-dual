@@ -177,15 +177,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
-            // Posisi aman final: 96dp (Wi-Fi) dan 116dp (Seluler) dengan ukuran 14dp
+            // Posisi kiri (START): 64dp (Wi-Fi) dan 84dp (Seluler) agar tidak menabrak jam maupun area kanan
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
                 tagName = TAG_WIFI,
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 96f,
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                marginStartDp = 64f,
                 iconSizeDp = 14f
             )
             val cellVis = syncIcon(
@@ -194,8 +194,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 tagName = TAG_CELL,
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 116f,
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+                marginStartDp = 84f,
                 iconSizeDp = 14f
             )
 
@@ -212,21 +212,21 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     private fun buildLayoutParamsForParent(
         parent: ViewGroup,
         sizePx: Int,
-        marginEndPx: Int,
+        marginStartPx: Int,
         gravity: Int
     ): ViewGroup.LayoutParams {
         return when (parent) {
             is FrameLayout -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginEnd = marginEndPx
+                marginStart = marginStartPx
             }
             is LinearLayout -> LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginEnd = marginEndPx
+                marginStart = marginStartPx
             }
             else -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginEnd = marginEndPx
+                marginStart = marginStartPx
             }
         }
     }
@@ -246,13 +246,13 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         drawableCandidates: List<String>,
         visible: Boolean,
         gravity: Int,
-        marginEndDp: Float,
+        marginStartDp: Float,
         iconSizeDp: Float
     ): String {
         return try {
             val density = context.resources.displayMetrics.density
             val sizePx = (iconSizeDp * density).toInt().coerceAtLeast(18)
-            val endMarginPx = (marginEndDp * density).toInt()
+            val startMarginPx = (marginStartDp * density).toInt()
 
             var icon = target.findViewWithTag<ImageView>(tagName)
             if (icon == null) {
@@ -264,7 +264,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     layoutParams = buildLayoutParamsForParent(
                         parent = target,
                         sizePx = sizePx,
-                        marginEndPx = endMarginPx,
+                        marginStartPx = startMarginPx,
                         gravity = gravity
                     )
                 }
@@ -274,7 +274,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon.layoutParams = buildLayoutParamsForParent(
                     parent = target,
                     sizePx = sizePx,
-                    marginEndPx = endMarginPx,
+                    marginStartPx = startMarginPx,
                     gravity = gravity
                 )
             }
