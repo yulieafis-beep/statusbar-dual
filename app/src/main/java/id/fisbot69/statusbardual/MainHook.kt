@@ -177,14 +177,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
+            // Dari kanan ke kiri: Wi-Fi di marginEnd 64dp, ikon seluler di marginEnd 86dp
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
                 tagName = TAG_WIFI,
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                offsetStartDp = 175f
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL,
+                marginEndDp = 64f
             )
             val cellVis = syncIcon(
                 target = root,
@@ -192,8 +193,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 tagName = TAG_CELL,
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                offsetStartDp = 196f
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL,
+                marginEndDp = 86f
             )
 
             if (shouldLog) {
@@ -209,21 +210,21 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     private fun buildLayoutParamsForParent(
         parent: ViewGroup,
         sizePx: Int,
-        offsetStartPx: Int,
+        marginEndPx: Int,
         gravity: Int
     ): ViewGroup.LayoutParams {
         return when (parent) {
             is FrameLayout -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = offsetStartPx
+                marginEnd = marginEndPx
             }
             is LinearLayout -> LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = offsetStartPx
+                marginEnd = marginEndPx
             }
             else -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = offsetStartPx
+                marginEnd = marginEndPx
             }
         }
     }
@@ -243,33 +244,34 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         drawableCandidates: List<String>,
         visible: Boolean,
         gravity: Int,
-        offsetStartDp: Float
+        marginEndDp: Float
     ): String {
         return try {
             val density = context.resources.displayMetrics.density
             val sizePx = (17f * density).toInt().coerceAtLeast(24)
-            val startMarginPx = (offsetStartDp * density).toInt()
+            val endMarginPx = (marginEndDp * density).toInt()
 
             var icon = target.findViewWithTag<ImageView>(tagName)
             if (icon == null) {
                 icon = ImageView(context).apply {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    imageTintList = ColorStateList.valueOf(Color.BLACK)
                     elevation = 10f
                     layoutParams = buildLayoutParamsForParent(
                         parent = target,
                         sizePx = sizePx,
-                        offsetStartPx = startMarginPx,
+                        marginEndPx = endMarginPx,
                         gravity = gravity
                     )
                 }
                 target.addView(icon)
             } else {
+                icon.imageTintList = ColorStateList.valueOf(Color.BLACK)
                 icon.layoutParams = buildLayoutParamsForParent(
                     parent = target,
                     sizePx = sizePx,
-                    offsetStartPx = startMarginPx,
+                    marginEndPx = endMarginPx,
                     gravity = gravity
                 )
             }
@@ -280,7 +282,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             } else {
                 val badge = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.WHITE)
+                    setColor(Color.BLACK)
                 }
                 icon.setImageDrawable(badge)
             }
