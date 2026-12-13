@@ -177,16 +177,17 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
-            // Posisi kiri (START): 64dp (Wi-Fi) dan 84dp (Seluler) agar tidak menabrak jam maupun area kanan
+            // Uji kanan bawah: marginEnd 48dp & 64dp, marginTop 18dp, ukuran 13dp
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
                 tagName = TAG_WIFI,
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                marginStartDp = 64f,
-                iconSizeDp = 14f
+                gravity = Gravity.END or Gravity.TOP,
+                marginEndDp = 48f,
+                marginTopDp = 18f,
+                iconSizeDp = 13f
             )
             val cellVis = syncIcon(
                 target = root,
@@ -194,9 +195,10 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 tagName = TAG_CELL,
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL,
-                marginStartDp = 84f,
-                iconSizeDp = 14f
+                gravity = Gravity.END or Gravity.TOP,
+                marginEndDp = 64f,
+                marginTopDp = 18f,
+                iconSizeDp = 13f
             )
 
             if (shouldLog) {
@@ -212,21 +214,25 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
     private fun buildLayoutParamsForParent(
         parent: ViewGroup,
         sizePx: Int,
-        marginStartPx: Int,
+        marginEndPx: Int,
+        marginTopPx: Int,
         gravity: Int
     ): ViewGroup.LayoutParams {
         return when (parent) {
             is FrameLayout -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = marginStartPx
+                marginEnd = marginEndPx
+                topMargin = marginTopPx
             }
             is LinearLayout -> LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = marginStartPx
+                marginEnd = marginEndPx
+                topMargin = marginTopPx
             }
             else -> FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 this.gravity = gravity
-                marginStart = marginStartPx
+                marginEnd = marginEndPx
+                topMargin = marginTopPx
             }
         }
     }
@@ -246,13 +252,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         drawableCandidates: List<String>,
         visible: Boolean,
         gravity: Int,
-        marginStartDp: Float,
+        marginEndDp: Float,
+        marginTopDp: Float,
         iconSizeDp: Float
     ): String {
         return try {
             val density = context.resources.displayMetrics.density
-            val sizePx = (iconSizeDp * density).toInt().coerceAtLeast(18)
-            val startMarginPx = (marginStartDp * density).toInt()
+            val sizePx = (iconSizeDp * density).toInt().coerceAtLeast(16)
+            val endMarginPx = (marginEndDp * density).toInt()
+            val topMarginPx = (marginTopDp * density).toInt()
 
             var icon = target.findViewWithTag<ImageView>(tagName)
             if (icon == null) {
@@ -264,7 +272,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                     layoutParams = buildLayoutParamsForParent(
                         parent = target,
                         sizePx = sizePx,
-                        marginStartPx = startMarginPx,
+                        marginEndPx = endMarginPx,
+                        marginTopPx = topMarginPx,
                         gravity = gravity
                     )
                 }
@@ -274,7 +283,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon.layoutParams = buildLayoutParamsForParent(
                     parent = target,
                     sizePx = sizePx,
-                    marginStartPx = startMarginPx,
+                    marginEndPx = endMarginPx,
+                    marginTopPx = topMarginPx,
                     gravity = gravity
                 )
             }
