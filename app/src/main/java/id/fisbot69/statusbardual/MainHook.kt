@@ -177,7 +177,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
-            // Ditempatkan di 96dp dan 116dp agar masuk di celah antara sinyal/VoLTE dan 0 kB/s
+            // Jarak 100dp (Wi-Fi) dan 122dp (Seluler) untuk celah yang lebih seimbang
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
@@ -185,7 +185,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 96f
+                marginEndDp = 100f
             )
             val cellVis = syncIcon(
                 target = root,
@@ -194,7 +194,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 116f
+                marginEndDp = 122f
             )
 
             if (shouldLog) {
