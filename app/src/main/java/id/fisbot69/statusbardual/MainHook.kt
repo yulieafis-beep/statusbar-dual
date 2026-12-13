@@ -30,7 +30,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
     companion object {
         const val BUILD_AUTHOR = "fisbot_69"
-        const val BUILD_TAG = "root_kids_v6"
+        const val BUILD_TAG = "final_release"
         const val TARGET_PKG = "com.android.systemui"
         const val TAG_WIFI = "statusbardual_wifi"
         const val TAG_CELL = "statusbardual_cell"
@@ -41,6 +41,9 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         @Volatile
         private var networkCallbackRegistered = false
         private var appContextRef: WeakReference<Context>? = null
+
+        @Volatile
+        private var lastLoggedState: Triple<Boolean, Boolean, String>? = null
 
         private fun runOnMain(block: () -> Unit) {
             try {
@@ -89,7 +92,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                             activeRoots.add(root)
 
                             ensureNetworkCallback(ctx)
-                            refreshAllRoots(source = "onFinishInflate")
+                            refreshAllRoots(source = "onFinishInflate", forceLog = true)
                         } catch (t: Throwable) {
                             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: hook action err -> ${t.message}")
                         }
@@ -112,15 +115,15 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
 
             cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    runOnMain { refreshAllRoots(source = "net_available") }
+                    runOnMain { refreshAllRoots(source = "net_available", forceLog = false) }
                 }
 
                 override fun onLost(network: Network) {
-                    runOnMain { refreshAllRoots(source = "net_lost") }
+                    runOnMain { refreshAllRoots(source = "net_lost", forceLog = false) }
                 }
 
                 override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                    runOnMain { refreshAllRoots(source = "net_caps") }
+                    runOnMain { refreshAllRoots(source = "net_caps", forceLog = false) }
                 }
             })
             networkCallbackRegistered = true
@@ -129,12 +132,23 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         }
     }
 
-    private fun refreshAllRoots(source: String) {
+    private fun refreshAllRoots(source: String, forceLog: Boolean) {
         val ctx = appContextRef?.get()
         val (wifiConnected, cellConnected) = ctx?.let { checkNetworkTransports(it) } ?: (false to false)
 
+        val currentState = Triple(wifiConnected, cellConnected, if (forceLog) source else "state")
+        val prevState = lastLoggedState
+        val stateChanged = prevState == null ||
+            prevState.first != wifiConnected ||
+            prevState.second != cellConnected ||
+            forceLog
+
+        if (stateChanged) {
+            lastLoggedState = currentState
+        }
+
         for (root in activeRoots.toList()) {
-            applyIconsToRoot(root, wifiConnected, cellConnected, source)
+            applyIconsToRoot(root, wifiConnected, cellConnected, source, shouldLog = stateChanged)
         }
     }
 
@@ -142,7 +156,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         root: ViewGroup,
         wifiConnected: Boolean,
         cellConnected: Boolean,
-        source: String
+        source: String,
+        shouldLog: Boolean
     ) {
         try {
             val ctx = root.context
@@ -181,9 +196,11 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 offsetStartDp = 196f
             )
 
-            XposedBridge.log(
-                "StatusbarDual [$BUILD_AUTHOR]: src=$source wifi=$wifiVis cell=$cellVis"
-            )
+            if (shouldLog) {
+                XposedBridge.log(
+                    "StatusbarDual [$BUILD_AUTHOR]: src=$source wifi=$wifiVis cell=$cellVis"
+                )
+            }
         } catch (t: Throwable) {
             XposedBridge.log("StatusbarDual [$BUILD_AUTHOR]: applyIcons err -> ${t.message}")
         }
