@@ -177,7 +177,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
-            // Jarak 100dp (Wi-Fi) dan 122dp (Seluler) untuk celah yang lebih seimbang
+            // Posisi aman final: 96dp (Wi-Fi) dan 116dp (Seluler) dengan ukuran 14dp
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
@@ -185,7 +185,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 100f
+                marginEndDp = 96f,
+                iconSizeDp = 14f
             )
             val cellVis = syncIcon(
                 target = root,
@@ -194,7 +195,8 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 122f
+                marginEndDp = 116f,
+                iconSizeDp = 14f
             )
 
             if (shouldLog) {
@@ -244,11 +246,12 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
         drawableCandidates: List<String>,
         visible: Boolean,
         gravity: Int,
-        marginEndDp: Float
+        marginEndDp: Float,
+        iconSizeDp: Float
     ): String {
         return try {
             val density = context.resources.displayMetrics.density
-            val sizePx = (17f * density).toInt().coerceAtLeast(24)
+            val sizePx = (iconSizeDp * density).toInt().coerceAtLeast(18)
             val endMarginPx = (marginEndDp * density).toInt()
 
             var icon = target.findViewWithTag<ImageView>(tagName)
