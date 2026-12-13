@@ -177,7 +177,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 "stat_sys_data_fully_connected_4g"
             )
 
-            // Dari kanan ke kiri: Wi-Fi di marginEnd 64dp, ikon seluler di marginEnd 86dp
+            // Digeser ke 112dp (Wi-Fi) dan 134dp (Seluler) agar tidak menabrak bar sinyal & VoLTE
             val wifiVis = syncIcon(
                 target = root,
                 context = ctx,
@@ -185,7 +185,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = wifiCandidates,
                 visible = wifiConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 64f
+                marginEndDp = 112f
             )
             val cellVis = syncIcon(
                 target = root,
@@ -194,7 +194,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 drawableCandidates = cellCandidates,
                 visible = cellConnected,
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL,
-                marginEndDp = 86f
+                marginEndDp = 134f
             )
 
             if (shouldLog) {
@@ -256,7 +256,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 icon = ImageView(context).apply {
                     tag = tagName
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = ColorStateList.valueOf(Color.BLACK)
+                    imageTintList = ColorStateList.valueOf(Color.WHITE)
                     elevation = 10f
                     layoutParams = buildLayoutParamsForParent(
                         parent = target,
@@ -267,7 +267,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
                 }
                 target.addView(icon)
             } else {
-                icon.imageTintList = ColorStateList.valueOf(Color.BLACK)
+                icon.imageTintList = ColorStateList.valueOf(Color.WHITE)
                 icon.layoutParams = buildLayoutParamsForParent(
                     parent = target,
                     sizePx = sizePx,
@@ -282,7 +282,7 @@ class MainHook : IXposedHookZygoteInit, IXposedHookLoadPackage {
             } else {
                 val badge = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.BLACK)
+                    setColor(Color.WHITE)
                 }
                 icon.setImageDrawable(badge)
             }
